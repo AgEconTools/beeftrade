@@ -1899,61 +1899,66 @@ const shotWho = (dir, c) => (c == null ? "" : ` ${WORD[dir].toFrom} ${D.countrie
 const BY_WORD = { total: "", country: " and country", chan: " and how they entered", product: " and product" };
 // with one group chosen in the menus the chart draws that group alone, so the title doesn't promise a split
 const byWord = (s) => ((s.by === "chan" && s.chan !== "all") || (s.by === "product" && s.form !== "beef") ? "" : BY_WORD[s.by]);
+// Short titles and subtitles (Josh, 11/28/2026): the title names what and where; the subtitle one short line, a chosen
+// product or entry channel first, then how often, the unit and the period; method and caveats go in the notes
+const SHOT_MON = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+const apRange = (a, b) => `${SHOT_MON[mo(a)]} ${yr(a)}–${SHOT_MON[mo(b)]} ${yr(b)}`;
+const shotSel = (dir, st) => [st.form !== "beef" ? D.products[+st.form] : "", dir === "imp" && st.chan !== "all" ? `entered as ${D.channels[+st.chan]}` : ""].filter(Boolean).join(", ");
+const lead = (dir, st, rest) => { const s = shotSel(dir, st); return s ? `${cap(s)}, ${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest; };
+const BY_TITLE = { total: "", country: " by country", chan: " by how they entered", product: " by product" };
+const byTitle = (s) => ((s.by === "chan" && s.chan !== "all") || (s.by === "product" && s.form !== "beef") ? "" : BY_TITLE[s.by]);
+const notes = (...a) => a.filter(Boolean).join(" ");
 const tradeShots = (dir) => {
   const st = () => S[dir], noun = () => shotNoun(dir, st());
   return {
     [`${dir}-ot`]: () => {
       const s = st(), m = s.measure;
-      if (m === "price") return { title: `Average price of ${noun()} by year, ${yearsSpan()}`,
-        sub: `${cap(shotGoods(dir, s))}, all countries, yearly, dollars per pound.${s.by === "total" ? "" : " All countries and the two largest groups by pounds."} Years under 1,000 lb are left out.`, note: partNote() };
-      return { title: `${cap(noun())} by year${byWord(s)}, ${yearsSpan()}`,
-        sub: `${cap(shotGoods(dir, s))}, all countries, yearly, ${shotUnit(dir, m)}.${s.by === "country" ? ` The largest ${WORD[dir].plural} of the last three years by name, the rest together.` : ""}`, note: partNote() };
+      if (m === "price") return { title: `Average price of ${noun()}`, sub: lead(dir, s, `Dollars per pound, yearly, ${yearsSpan()}`),
+        note: notes(s.by === "total" ? "" : "All countries and the two largest groups by pounds.", "Years under 1,000 lb are left out.", partNote()) };
+      return { title: `${cap(noun())}${byTitle(s)}`, sub: lead(dir, s, `Yearly, ${shotUnit(dir, m)}, ${yearsSpan()}`),
+        note: notes(s.by === "country" ? `The largest ${WORD[dir].plural} of the last three years by name, the rest together.` : "", partNote()) };
     },
     [`${dir}-sea`]: () => {
-      const s = st(), c = s.sea === "all" ? null : +s.sea, where = c == null ? "all countries" : D.countries[c].name;
-      if (s.seaView === "pattern") return { title: `Usual seasonal pattern of ${noun()}${shotWho(dir, c)}, ${$(`#${dir}-sea`)._years}`,
-        sub: `How far each month usually runs above or below a typical month, in ${unitTxt(s.measure)}, averaged over ${$(`#${dir}-sea`)._years}. ${cap(shotGoods(dir, s))}, ${where}.`,
+      const s = st(), c = s.sea === "all" ? null : +s.sea;
+      if (s.seaView === "pattern") return { title: `Seasonal pattern of ${noun()}${shotWho(dir, c)}`,
+        sub: lead(dir, s, `Each month vs. a typical month, ${unitTxt(s.measure)}, ${$(`#${dir}-sea`)._years}`),
         note: "Thin lines on each bar show the lowest and highest year." };
       const ly = yr(N - 1), arr = dir === "imp" && s.measure === "lb";
-      return { title: `${cap(noun())}${shotWho(dir, c)} by month: ${ly} vs. the four years before`,
-        sub: `${cap(shotGoods(dir, s))}, ${where}, monthly, ${shotUnit(dir, s.measure)}.`,
+      return { title: `${cap(noun())}${shotWho(dir, c)} by month`, sub: lead(dir, s, `Monthly, ${shotUnit(dir, s.measure)}, ${ly} vs. the four years before`),
         note: arr ? `The solid ${ly} line counts beef when it clears customs for sale in the United States; the dashed line counts it when it arrives.` : "" };
     },
     [`${dir}-price`]: () => {
-      const s = st();
-      return { title: `${dir === "imp" ? "Average price of U.S. beef imports" : "Average export price of U.S. beef"} by product, ${yearsSpan()}`,
-        sub: `${dir === "imp" ? "Customs value (before freight, insurance and duties)" : "Value at the U.S. port"} divided by pounds, all countries, yearly, dollars per pound.${dir === "imp" && s.chan !== "all" ? ` Entered as ${D.channels[+s.chan]} only.` : ""}`,
-        note: `${partNote()} Years under 1,000 lb are left out.`.trim() };
+      const s = st(), chan = dir === "imp" && s.chan !== "all" ? `Entered as ${D.channels[+s.chan]}, customs value` : dir === "imp" ? "Customs value" : "Value at the U.S. port";
+      return { title: `${dir === "imp" ? "Average price of U.S. beef imports" : "Average export price of U.S. beef"} by product`,
+        sub: `${chan} per pound, yearly, ${yearsSpan()}`,
+        note: notes(dir === "imp" ? "Customs value is before freight, insurance and duties." : "", partNote(), "Years under 1,000 lb are left out.") };
     },
     [`${dir}-map`]: () => {
       const s = st(), zoned = s.zoom !== "World", P = period(s);
-      return { title: `${cap(noun())}${zoned ? ` ${WORD[dir].toFrom} ${theZ(s.zoom)}` : ""} by country, ${P.label}`,
-        sub: `${cap(shotGoods(dir, s))}, total for the period. Circle size shows ${s.measure === "usd" ? shotUnit(dir, "usd") : "pounds (product weight)"}.` };
+      return { title: `${cap(noun())}${zoned ? ` ${WORD[dir].toFrom} ${theZ(s.zoom)}` : ""} by country`,
+        sub: lead(dir, s, `${cap(P.label)}; circle size shows ${s.measure === "usd" ? shotUnit(dir, "usd") : "pounds (product weight)"}`) };
     },
     [`${dir}-det-years`]: () => {
       const s = st(), c = s.country, who = c != null ? D.countries[c].name : `all of ${theZ(s.zoom)}`;
-      return { title: `${cap(noun())} ${WORD[dir].toFrom} ${who} by year, ${yearsSpan()}`,
-        sub: `${cap(shotGoods(dir, s))}, yearly, ${shotUnit(dir, s.measure)}.`, note: `${partNote()} The outlined bar is ${period(s).focusYear}.`.trim() };
+      return { title: `${cap(noun())} ${WORD[dir].toFrom} ${who}`, sub: lead(dir, s, `Yearly, ${shotUnit(dir, s.measure)}, ${yearsSpan()}`),
+        note: notes(partNote(), `The outlined bar is ${period(s).focusYear}.`) };
     },
     [`${dir}-det-month`]: () => {
       const s = st(), c = s.country, zoned = s.zoom !== "World", fy = period(s).focusYear;
       const who = c != null ? ` ${WORD[dir].toFrom} ${D.countries[c].name}` : zoned ? ` ${WORD[dir].toFrom} ${theZ(s.zoom)}` : "";
-      return { title: `${cap(noun())}${who} by month: ${fy} vs. ${fy - 1} and the 3-year average`,
-        sub: `${cap(shotGoods(dir, s))}, ${c != null ? D.countries[c].name : zoned ? `all of ${theZ(s.zoom)}` : "all countries"}, monthly, ${shotUnit(dir, s.measure)}.` };
+      return { title: `${cap(noun())}${who} by month`, sub: lead(dir, s, `Monthly, ${shotUnit(dir, s.measure)}, ${fy} vs. ${fy - 1} and the 3-year average`) };
     },
   };
 };
 const monthShots = (dir) => {
   const noun = dir === "imp" ? "imports" : "exports", c = () => (S.month.c === "all" ? null : +S.month.c);
-  const where = () => (c() == null ? "all countries" : D.countries[c()].name);
   return {
     [`month-${dir}-chart`]: () => { const ly = yr(N - 1);
-      return { title: `U.S. beef ${noun}${shotWho(dir, c())} by month: ${ly} vs. ${ly - 1} and the 3-year average`,
-        sub: `${cap(shotGoods(dir, BEEF))}, ${where()}, monthly, million pounds (product weight).` }; },
+      return { title: `U.S. beef ${noun}${shotWho(dir, c())} by month`, sub: `Million lb, ${ly} vs. ${ly - 1} and the 3-year average` }; },
     [`month-${dir}-mom`]: () => {
       const lm = mo(N - 1), pm = (lm + 11) % 12, ys = $(`#month-${dir}-mom`)._years || [];
-      return { title: `U.S. beef ${noun}${shotWho(dir, c())}: change from ${MONTH[pm]} to ${MONTH[lm]}, each year${ys.length ? `, ${ys[0]}–${ys.at(-1)}` : ""}`,
-        sub: `Percent change in pounds of ${shotGoods(dir, BEEF)}, ${where()}, from ${MONTH[pm]} to ${MONTH[lm]} of each year.`,
+      return { title: `U.S. beef ${noun}${shotWho(dir, c())}, ${MONTH[pm]} to ${MONTH[lm]}`,
+        sub: `Percent change in pounds, each year${ys.length ? `, ${ys[0]}–${ys.at(-1)}` : ""}`,
         note: dir === "imp" ? "Bars count beef when it clears customs for sale in the United States; dots count it when it arrives. The two differ when beef waits in, or comes out of, a bonded warehouse." : "" };
     },
   };
@@ -1962,35 +1967,31 @@ const cattleShot = (which) => () => {
   const st = S.cat, noun = st.dir === "imp" ? "imports" : "exports", classes = D.cattleClasses[st.dir], m = st.measure;
   const what = st.cls === "all" ? "Feeder and slaughter cattle" : classes[+st.cls];
   const unit = m === "head" ? "head" : m === "usd" ? "dollars" : "dollars per head", ly = yr(N - 1);
+  const only = st.dir === "exp" ? " to Canada and Mexico" : "";   // exports count those two only
   if (which === "year") {
-    // as the page: "All others" only when some other country traded these cattle
-    const rows = (st.dir === "imp" ? D.cimp : D.cexp).filter((r) => st.cls === "all" || r.k === +st.cls);
-    const others = rows.some((r) => r.head > 0 && !["Canada", "Mexico"].includes(D.countries[r.c].name));
-    const where = st.by === "class" ? (st.dir === "imp" ? "all countries" : "to Canada and Mexico")
-      : `${st.dir === "imp" ? "from" : "to"} ${others ? "Canada, Mexico and all other countries together" : "Canada and Mexico"}`;
-    const split = st.by === "class" ? (st.cls === "all" ? " and class" : "") : " and country";
-    return { title: m === "each" ? `Average value per head of U.S. cattle ${noun} by year, ${yearsSpan()}` : `U.S. cattle ${noun} by year${split}, ${yearsSpan()}`,
-      sub: `${what}, ${where}, yearly, ${unit}.`, note: partNote() };
+    const split = st.by === "class" ? (st.cls === "all" ? " by class" : "") : " by country";
+    return { title: m === "each" ? `Average value per head of U.S. cattle ${noun}` : `U.S. cattle ${noun}${split}`,
+      sub: `${what}${only}, ${unit}, yearly, ${yearsSpan()}`, note: partNote() };
   }
   const c = st.country === "all" ? null : +st.country;
-  return { title: `U.S. cattle ${noun}${c == null ? "" : ` ${st.dir === "imp" ? "from" : "to"} ${D.countries[c].name}`} by month: ${ly} vs. ${ly - 1} and the 3-year average`,
-    sub: `${what}, ${c == null ? (st.dir === "imp" ? "all countries" : "Canada and Mexico") : D.countries[c].name}, monthly, ${unit}.` };
+  return { title: `U.S. cattle ${noun}${c == null ? "" : ` ${st.dir === "imp" ? "from" : "to"} ${D.countries[c].name}`} by month`,
+    sub: `${what}${c == null ? only : ""}, ${unit}, ${ly} vs. ${ly - 1} and the 3-year average` };
 };
 // One title rule per chart, keyed by the chart's id: a new chart needs one (tests/check_share_chart.py checks)
 const SHARE_SPECS = {
   ...monthShots("imp"), ...monthShots("exp"),
   ...tradeShots("imp"), ...tradeShots("exp"),
   "q-ch": () => { const L = N - 1, a = Math.max(0, L - 35);
-    return { title: `U.S. beef imports by how they entered, by month, ${mName(a)}–${mName(L)}`,
-      sub: `Fresh, frozen and processed beef entered for consumption, all countries, grouped by tariff treatment, monthly, ${shotUnit("imp", S.q.chBy)}.` }; },
+    return { title: "U.S. beef imports by how they entered", sub: `Monthly, ${shotUnit("imp", S.q.chBy)}, ${apRange(a, L)}` }; },
   "q-duty": () => { const flag = R.imp.some((r) => r.f <= 2 && r.duty > 0 && inExtra(r.m));
-    return { title: `Calculated duties on U.S. beef imports by year, ${yearsSpan()}`,
-      sub: "Census's calculated duty on fresh, frozen and processed beef entered for consumption, all countries, yearly, dollars.",
-      note: [partNote(), flag ? "† Includes the 2025 extra tariffs, which the Supreme Court ruled unlawful in February 2026; CBP is refunding them." : "", DUTY_CALC].filter(Boolean).join(" ") }; },
+    return { title: "Calculated duties on U.S. beef imports", sub: `Yearly, dollars, ${yearsSpan()}`,
+      note: notes(partNote(), flag ? "† Includes the 2025 extra tariffs, which the Supreme Court ruled unlawful in February 2026; CBP is refunding them." : "", DUTY_CALC) }; },
   "q-rate": () => { const L = N - 1, a = Math.max(0, L - 59);
-    return { title: `Average tariff on over-quota U.S. beef imports by month, ${mName(a)}–${mName(L)}`,
-      sub: "Calculated duties divided by customs value on fresh, frozen and processed beef entered over quota, all countries and Brazil, monthly, percent. Months under $1 million of such beef are left out.",
-      note: `Over-quota beef normally pays 26.4%. Spikes above it are the 2025 extra tariffs; dips below are months when Census's records show some over-quota beef at a free rate. ${DUTY_CALC}` }; },
+    return { title: "Average tariff on over-quota U.S. beef imports", sub: `Calculated duty as a share of customs value, monthly, ${apRange(a, L)}`,
+      // why Brazil has its own line (Josh, 11/28/2026)
+      note: notes("Months under $1 million of such beef are left out.",
+        "Brazil, the largest over-quota supplier in most recent years, also paid an extra 40% tariff from Aug. 6 to Nov. 13, 2025.",
+        `Over-quota beef normally pays 26.4%. Spikes above it are the 2025 extra tariffs; dips below are months when Census's records show some over-quota beef at a free rate. ${DUTY_CALC}`) }; },
   "cat-year": cattleShot("year"),
   "cat-month": cattleShot("month"),
 };
@@ -2047,6 +2048,24 @@ async function chartPicture(host, spec) {
   const { W, PAD, SCALE } = SHOT, IW = W - 2 * PAD, T = lightTokens();
   await Promise.all(["700 22px Bitter", '400 14px "Public Sans"', '600 14px "Public Sans"'].map((f) => document.fonts.load(f))).catch(() => {});
   const parts = [], fam = { title: "Bitter, Georgia, serif", body: '"Public Sans", Arial, sans-serif' };
+  // a picture's title in title case (Josh, 11/28/2026; cattle prices' rule, copied), AP style: every word capitalized but articles, conjunctions and
+  // prepositions of three letters or fewer and "vs.", unless first, last or after a colon; each part of a hyphenated word
+  // ("Break-Even"); numbers, units ("500-600 lb", "550-lb", "$/cwt") and words already capitalized ("USDA") as they are
+  const TC_SMALL = new Set(["a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off", "on", "per", "to", "up", "via", "vs.", "vs"]);
+  const TC_UNIT = new Set(["lb", "cwt", "head"]);
+  const titleCase = t => {
+    const w = String(t).split(" ");
+    return w.map((word, i) => {
+      const bare = word.replace(/^[("'#$/]+/, "").replace(/[)"',:;.?!]+$/, "").toLowerCase();
+      const edge = i === 0 || i === w.length - 1 || /:$/.test(w[i - 1] || "");
+      if (!edge && TC_SMALL.has(bare)) return word.toLowerCase();
+      return word.split("-").map(part => {
+        const k = part.replace(/^[("'#$/]+/, "").replace(/[)"',:;.?!]+$/, "").toLowerCase();
+        if (/\d/.test(part) || TC_UNIT.has(k)) return part;
+        return part.replace(/[a-z]/i, c => c.toUpperCase());
+      }).join("-");
+    }).join(" ");
+  };
   const lines = (key, text, y, color, weight) => {
     const [font, size, lh] = SHOT_FONT[key];
     for (const ln of wrapText(text, font, IW)) {
@@ -2064,7 +2083,7 @@ async function chartPicture(host, spec) {
     host._redraw(off);                                  // once for the legend and the shape
     const legend = shotLegend(off);
     let y = PAD;
-    y = lines("title", spec.title, y, T["--ink"], 700) + 2;
+    y = lines("title", titleCase(spec.title), y, T["--ink"], 700) + 2;
     y = lines("sub", spec.sub, y, T["--ink-2"], 400) + 8;
     if (legend.length) {
       const [font, size, lh] = SHOT_FONT.leg; measure.font = font;
@@ -2174,7 +2193,7 @@ async function openShare(host, btn, panel, close) {
   const dl = act("Download", () => { const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); });
   const coarse = matchMedia("(pointer: coarse)").matches;
   const acts = (coarse ? [share, dl, copy] : [copy, dl, share]).filter(Boolean);
-  panel.replaceChildren(el("img", { class: "cs-img", src: url, alt: `${spec.title}. ${spec.sub}` }),
+  panel.replaceChildren(el("img", { class: "cs-img", src: url, alt: `${spec.title}. ${spec.sub}${/[.!?]$/.test(spec.sub) ? "" : "."}` }),
     el("div", { class: "cs-acts" }, [...acts, act("Close", () => { close(); btn.focus(); })]),
     el("p", { class: "note cs-hint", text: coarse ? "Or press and hold the picture to save or copy it." : "Or right-click the picture to copy or save it." }), msg);
   panel.hidden = false; btn.setAttribute("aria-expanded", "true");
