@@ -72,7 +72,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--tabs-h, 45px) + 25px); }   /* jumps clear the sticky tab bar; --tabs-h is its real height, set by the page */
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.topbar { position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--accent); }   /* maroon behind the clock (11/28/2026); see the note at the end of this style block */
 /* No black-translucent status bar (HOME_SCREEN_STANDARD.md): on the project lead's iPhone (11/28/2026) it ran the page
    up under the clock while reporting no safe area, so the masthead's title sat hidden behind the clock. The standard
    status bar keeps the page below the clock on every iOS version. */
@@ -394,10 +394,20 @@ table.qt .qq-in { display: none; }
 @media (max-width: 400px) { table.qt .qq { display: none; } table.qt .qq-in { display: block; line-height: 1.3; white-space: nowrap; } }
 @media (max-width: 460px) { table.qt { font-size: 13.5px; } table.qt td, table.qt th { padding: 7px 4px; } table.qt th { white-space: normal; font-size: 11px; } table.qt .qf { min-width: 60px; } }
 @media (max-width: 360px) { table.qt td, table.qt th { padding: 7px 3px; } table.qt .qq-in, table.qt .qs-in { font-size: 12px; } }
+/* The area behind the clock (11/28/2026): Safari paints it from a fixed element at the top of the page, if there is one,
+   else from the body background (the light page color, which it blurred into the maroon header on the project
+   lead's iPhone). It skips ::before and anything 1px tall, so .topbar is a real element at least 6px tall on
+   touch screens, and the sticky tabs stop under it. Desktop is unchanged. */
+@media (pointer: coarse) {
+  .topbar { height: max(6px, env(safe-area-inset-top, 0px)); }
+  .tabs { top: max(6px, env(safe-area-inset-top, 0px)); }
+}
+@media print { .topbar { display: none; } }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="topbar" aria-hidden="true"></div>
 <header class="mast">
   <div class="wrap">
     <div class="mast-title"><svg class="mast-ic" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><rect x="0.6" y="0.6" width="30.8" height="30.8" rx="7" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.5)" stroke-width="0.9"/><path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M7 11.5 H24 M20 7.5 L24 11.5 L20 15.5"/><path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M25 20.5 H8 M12 16.5 L8 20.5 L12 24.5"/></svg><h1>U.S. Beef Trade</h1></div>
