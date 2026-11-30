@@ -229,6 +229,7 @@ h3 { font: 700 18px/1.3 var(--body); margin: 0; }
 .seg button { border: 0; background: var(--surface); padding: 6px 12px; cursor: pointer; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
 .seg button + button { border-left: 1px solid var(--rule); }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg button:disabled { color: var(--muted); text-decoration: line-through; cursor: not-allowed; }   /* Carcass weight with variety meats */
 @media (max-width: 640px) { .seg button { padding: 6px 9px; font-size: 13px; } }
 @media (max-width: 420px) { .seg button { padding: 6px 7px; font-size: 12.5px; } }
 @media (max-width: 340px) { .seg button { padding: 6px 5px; font-size: 12px; } }
@@ -259,6 +260,8 @@ h3 { font: 700 18px/1.3 var(--body); margin: 0; }
 .tablewrap { overflow-x: auto; }   /* no fixed height: a box that scrolls inside the page traps the mouse wheel (review of 11/16/2026) */
 table.rank { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
 table.rank th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 8px; border-bottom: 2px solid var(--rule); white-space: nowrap; }
+/* carcass weight's longer headings take two lines, so the six columns still fit (11/30/2026) */
+table.rank th.wrap, table.rank th.wrap .sortb { white-space: normal; }
 table.rank td { padding: 8px; border-bottom: 1px solid var(--rule); }
 table.rank .n { text-align: right; white-space: nowrap; }
 table.rank tbody tr { cursor: pointer; }
@@ -451,7 +454,7 @@ table.qt .qq-in { display: none; }
     <div class="cards" id="month-cards"></div>
     <p class="note">Beef here is fresh, frozen and processed beef; variety meats (offal) and live cattle are counted
       separately. Pounds are product weight, as shipped, not carcass weight. USDA reports beef trade in carcass weight,
-      so its totals run higher.</p>
+      so its totals run higher; Imports and Exports can show carcass weight.</p>
     <div class="sec"><h2>Monthly comparisons</h2><p class="sub" id="month-cmp-sub"></p></div>
     <div class="ctrls"><div class="field" id="month-cmp-field"></div></div>
     <div class="two">
@@ -522,6 +525,10 @@ table.qt .qq-in { display: none; }
         <li><b>Exports</b> are domestic exports only: beef and cattle of U.S. origin. Re-exports of imported beef are left out.</li>
         <li><b>Pounds</b> are product weight as shipped, not carcass weight, converted from Census's kilograms
           (1 kg = 2.20462 lb).</li>
+        <li><b>Carcass weight</b>, a Unit choice on Imports and Exports, is the weight of the carcasses the beef came from:
+          each tariff line's pounds times USDA ERS's conversion factor for that line (1.36 for boneless beef, 1.0 for
+          bone-in cuts and carcasses, up to 1.94 for processed beef). It is the basis of USDA's supply and use tables.
+          Prices per pound stay in product weight. Variety meats have no carcass weight.</li>
         <li><b>Dollars</b> for imports are customs value: the price paid, not counting freight and insurance to the United
           States or duties. For exports, dollars are the value at the U.S. port (free alongside ship). <b>Price per pound</b>
           is dollars divided by pounds: an average declared value, not a market price. It moves with the mix of products and
@@ -536,7 +543,8 @@ table.qt .qq-in { display: none; }
       </ul>
       <h3>Comparing with other sources</h3>
       <p>Beef here matches USDA ERS's beef and veal. ERS and USDA's supply and use tables report carcass weight, so their
-        totals run about 35% higher than this page's product weight. USMEF's export figures also count variety meats and
+        totals run about 35% higher than this page's product weight. In carcass weight, imports here come within 1% of
+        ERS's; exports run 2-4% lower, because ERS also counts the beef in sausages and other mixed meat products. USMEF's export figures also count variety meats and
         tripe, so they run higher for Mexico and Japan.</p>
       <h3 id="channels">How beef enters</h3>
       <p>Each import is grouped by how it entered:</p>
@@ -706,7 +714,13 @@ const usdTxt = (n) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)} billion` : n >= 1e6 
 const priceTxt = (o) => (o.lb > 0 ? `$${(o.usd / o.lb).toFixed(2)}/lb` : "–");
 // two decimals at most, trailing zeros dropped: an axis label at 1.25M reads "1.25M", not "1.3M"
 const compact = (n) => (n >= 1e9 ? `${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(2)}K` : `${+n.toFixed(2)}`);
-const val = (o, m) => (!o ? null : m === "lb" ? o.lb : m === "usd" ? o.usd : o.lb > 0 ? o.usd / o.lb : null);
+const val = (o, m) => (!o ? null : m === "lb" ? o.lb : m === "cw" ? o.cw : m === "usd" ? o.usd : o.lb > 0 ? o.usd / o.lb : null);
+// Carcass weight (the project lead, 11/30/2026): "cw" is a weight measure like "lb", from ERS's conversion factors; price
+// per pound stays product weight in every view. wKey is the sum a measure ranks, sizes and shares by.
+const isW = (m) => m === "lb" || m === "cw";
+const wKey = (m) => (m === "usd" ? "usd" : m === "cw" ? "cw" : "lb");
+const wTxt = (o, m) => (m === "cw" ? `${lbTxt(o.cw)} carcass weight` : lbTxt(o.lb));
+const CW_NOTE = "Carcass weight, from USDA ERS conversion factors.";
 // chart readouts and tables, where most values are millions: a few hundred pounds reads "<0.1 million lb", not "357 lb"
 const lbM = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} billion lb` : n >= 5e4 ? `${(n / 1e6).toFixed(1)} million lb` : n > 0 ? "<0.1 million lb" : "0 lb");
 const nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -791,7 +805,7 @@ const formTxt = (st) => (st.form === "beef" ? null : D.products[st.form].toLower
 const isVariety = (st) => st.form !== "beef" && D.products[st.form] === "Variety meats";
 const goodsTxt = (st) => (isVariety(st) ? "variety meat" : "beef");
 const selTxt = (dir, st) => [isVariety(st) ? null : formTxt(st), dir === "imp" && st.chan !== "all" ? D.channels[st.chan] : null].filter(Boolean).join(", ");
-const unitTxt = (m) => (m === "lb" ? "pounds" : m === "usd" ? "dollars" : "dollars per pound");
+const unitTxt = (m) => (m === "lb" ? "pounds" : m === "cw" ? "carcass-weight pounds" : m === "usd" ? "dollars" : "dollars per pound");
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
 function period(st) {
   const L = N - 1, ly = yr(L), lm = mo(L);
@@ -813,40 +827,40 @@ function period(st) {
 // a country counts as a partner in a period when it shipped something (Census also lists zero rows)
 const trading = (o) => o.lb > 0 || o.usd > 0;
 function tally(dir, st, set, country = null) {
-  const by = new Map(), tot = { lb: 0, usd: 0 };
+  const by = new Map(), tot = { lb: 0, usd: 0, cw: 0 };
   if (!set) return { by, tot: null };
   for (const r of R[dir]) {
     if (!set.has(r.m) || !pass(dir, st, r) || (country != null && r.c !== country)) continue;
-    const o = by.get(r.c) ?? { lb: 0, usd: 0 };
-    o.lb += r.lb; o.usd += r.usd; by.set(r.c, o);
-    tot.lb += r.lb; tot.usd += r.usd;
+    const o = by.get(r.c) ?? { lb: 0, usd: 0, cw: 0 };
+    o.lb += r.lb; o.usd += r.usd; o.cw += r.cw; by.set(r.c, o);
+    tot.lb += r.lb; tot.usd += r.usd; tot.cw += r.cw;
   }
   return { by, tot };
 }
 function monthly(dir, st, country = null, extra = null) {
-  const lb = new Array(N).fill(0), usd = new Array(N).fill(0);
+  const lb = new Array(N).fill(0), usd = new Array(N).fill(0), cw = new Array(N).fill(0);
   for (const r of R[dir]) {
     if (!pass(dir, st, r) || (country != null && r.c !== country) || (extra && !extra(r))) continue;
-    lb[r.m] += r.lb; usd[r.m] += r.usd;
+    lb[r.m] += r.lb; usd[r.m] += r.usd; cw[r.m] += r.cw;
   }
-  return { lb, usd };
+  return { lb, usd, cw };
 }
-const at = (ms, i) => (i == null ? null : { lb: ms.lb[i], usd: ms.usd[i] });
+const at = (ms, i) => (i == null ? null : { lb: ms.lb[i], usd: ms.usd[i], cw: ms.cw ? ms.cw[i] : 0 });
 const yearLine = (ms, y, m) => MON.map((_, k) => { const i = IDX.get(`${y}-${String(k + 1).padStart(2, "0")}`); return i == null ? null : val(at(ms, i), m); });
 function avg3Line(ms, y, m) {
   return MON.map((_, k) => {
-    const o = { lb: 0, usd: 0 };
+    const o = { lb: 0, usd: 0, cw: 0 };
     for (let d = 1; d <= 3; d++) {
       const i = IDX.get(`${y - d}-${String(k + 1).padStart(2, "0")}`);
       if (i == null) return null;
-      o.lb += ms.lb[i]; o.usd += ms.usd[i];
+      o.lb += ms.lb[i]; o.usd += ms.usd[i]; o.cw += ms.cw[i];
     }
     return m === "price" ? val(o, m) : val(o, m) / 3;
   });
 }
 function annual(ms) {
   const ys = [...new Set(D.months.map((s) => +s.slice(0, 4)))];
-  return ys.map((y) => { const o = { lb: 0, usd: 0 }; D.months.forEach((s, i) => { if (+s.slice(0, 4) === y) { o.lb += ms.lb[i]; o.usd += ms.usd[i]; } }); return { y, ...o }; });
+  return ys.map((y) => { const o = { lb: 0, usd: 0, cw: 0 }; D.months.forEach((s, i) => { if (+s.slice(0, 4) === y) { o.lb += ms.lb[i]; o.usd += ms.usd[i]; o.cw += ms.cw[i]; } }); return { y, ...o }; });
 }
 
 // ---- charts ----
@@ -1033,7 +1047,7 @@ function buildTrade(dir) {
   const L = N - 1, years = [...new Set(D.months.map((s) => +s.slice(0, 4)))].reverse();
   // these apply to both sections
   const shared = el("div", { class: "ctrls" }, [
-    field("Unit", segBtns(`${dir}-measure`, [["lb", "Pounds"], ["usd", "Dollars"], ["price", "$ per lb"]], st.measure, (v) => { st.measure = v; render(dir); })),
+    field("Unit", segBtns(`${dir}-measure`, [["lb", "Pounds"], ["cw", "Carcass weight"], ["usd", "Dollars"], ["price", "$ per lb"]], st.measure, (v) => { st.measure = v; render(dir); })),
     el("div", { class: "pair" }, [field("Product", select(`${dir}-form`, [["beef", "All beef"], ...D.products.map((f, i) => [i, f])], st.form, (v) => { st.form = v; render(dir); }, "Product", true)),
       dir === "imp" ? field("How it entered", select("imp-chan", [["all", "All"], ...D.channels.map((s, i) => [i, s])], st.chan, (v) => { st.chan = v; render(dir); }, "How it entered", true)) : null,
     ].filter(Boolean)),
@@ -1083,7 +1097,7 @@ function drawOverTime(dir) {
   const L = N - 1, part = mo(L) < 11 ? years.length - 1 : null, ly = yr(L);
   const rows = R[dir].filter((r) => pass(dir, st, r));
   // the largest partners of the last three years, so a newcomer like Brazil isn't lost in "All others"
-  const biggest = (keyFn, n) => { const t = new Map(); for (const r of rows) if (r.m > L - 36) t.set(keyFn(r), (t.get(keyFn(r)) || 0) + (m === "usd" ? r.usd : r.lb)); return [...t].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k); };
+  const biggest = (keyFn, n) => { const t = new Map(); for (const r of rows) if (r.m > L - 36) t.set(keyFn(r), (t.get(keyFn(r)) || 0) + r[wKey(m)]); return [...t].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k); };
   let groups, how = "", fixed = false;
   if (st.by === "country") {
     const top = biggest((r) => r.c, 5);
@@ -1096,8 +1110,8 @@ function drawOverTime(dir) {
   } else groups = [{ name: `All ${w.noun}`, color: "var(--c1)", keep: () => true }];
   const named = groups.length;
   if (!fixed) groups.push({ name: "All others", color: "var(--c5)", keep: () => true });
-  const sums = groups.map(() => years.map(() => ({ lb: 0, usd: 0 })));
-  for (const r of rows) { const g = groups.findIndex((x) => x.keep(r)); if (g < 0) continue; const o = sums[g][years.indexOf(yr(r.m))]; o.lb += r.lb; o.usd += r.usd; }
+  const sums = groups.map(() => years.map(() => ({ lb: 0, usd: 0, cw: 0 })));
+  for (const r of rows) { const g = groups.findIndex((x) => x.keep(r)); if (g < 0) continue; const o = sums[g][years.indexOf(yr(r.m))]; o.lb += r.lb; o.usd += r.usd; o.cw += r.cw; }
   const used = groups.map((g, i) => ({ ...g, sum: sums[i] })).filter((g, i) => (i < named && !fixed) || g.sum.some((o) => o.lb || o.usd));
   const sel = selTxt(dir, st);
   const host = $(`#${dir}-ot`), label = `U.S. ${goodsTxt(st)} ${w.noun} by year${sel ? ", " + sel : ""}, ${unitTxt(m)}`;
@@ -1115,11 +1129,11 @@ function drawOverTime(dir) {
       ...lines.map((g) => ({ name: g.name, cls: "s-now", color: g.color, values: g.sum.map(pr) })),
     ] });
   } else {
-    const pick = (o) => (m === "usd" ? o.usd : o.lb);
+    const pick = (o) => o[wKey(m)];
     barChart(host, { cats: years, partial: part, label, fmt: m === "usd" ? (v) => `$${compact(v)}` : compact, tipFmt: m === "usd" ? usdTxt : lbM,
       stacks: used.map((g) => ({ name: g.name, color: g.color, values: g.sum.map(pick) })) });
   }
-  const unit = m === "lb" ? "" : m === "usd" ? "Dollars." : "Average price per pound; years under 1,000 lb left out.";
+  const unit = m === "lb" ? "" : m === "cw" ? CW_NOTE : m === "usd" ? "Dollars." : "Average price per pound; years under 1,000 lb left out.";
   const selNote = sel ? ` ${sel[0].toUpperCase() + sel.slice(1)} only.` : "";
   $(`#${dir}-ot-note`).textContent = `${unit}${selNote}${how}${part != null ? ` * ${ly} is ${janTo(mo(L))} only.` : ""}`.trim();
   // average price by product (the Product menu doesn't apply; How it entered does)
@@ -1291,7 +1305,7 @@ function drawSeasonal(dir) {
   const c = st.sea === "all" ? null : +st.sea, who = c == null ? "All countries" : D.countries[c].name;
   const ms = monthly(dir, st, c), sel = selTxt(dir, st);
   const what = sel ? ` ${sel[0].toUpperCase() + sel.slice(1)} only.` : "";
-  const unit = { lb: "pounds", usd: "dollars", price: "average price per pound" }[m];
+  const unit = { lb: "pounds", cw: "carcass-weight pounds", usd: "dollars", price: "average price per pound" }[m];
   $(`#${dir}-sea-h`).textContent = `Seasonal pattern: ${who}`;
   if (st.seaView === "pattern") {
     const series = D.months.map((_, i) => (m === "price" ? (ms.lb[i] > 1000 ? ms.usd[i] / ms.lb[i] : null) : val(at(ms, i), m)));
@@ -1304,8 +1318,8 @@ function drawSeasonal(dir) {
     seasonBars($(`#${dir}-sea`), { rows, years, label: `${who}, usual seasonal pattern of ${goodsTxt(st)} ${w.noun}${sel ? ", " + sel : ""}, ${unit}, ${yl}` });
     return;
   }
-  const fmt = m === "lb" ? (v) => compact(v) : axTxt(m);
-  const tipFmt = m === "lb" ? (v) => lbM(v) : m === "usd" ? (v) => usdTxt(v) : (v) => `$${v.toFixed(2)}/lb`;
+  const fmt = isW(m) ? (v) => compact(v) : axTxt(m);
+  const tipFmt = isW(m) ? (v) => lbM(v) : m === "usd" ? (v) => usdTxt(v) : (v) => `$${v.toFixed(2)}/lb`;
   const earlier = [1, 2, 3, 4].map((d) => ly - d).filter((y) => y >= yr(0));
   // arrivals (general imports) this year, imports in pounds only: beef that has arrived, some of it waiting in a bonded warehouse
   let arr = null;
@@ -1313,7 +1327,7 @@ function drawSeasonal(dir) {
     const g = new Array(N).fill(0); for (const r of R.imp) if (pass(dir, st, r) && (c == null || r.c === c)) g[r.m] += r.gen;
     arr = MON.map((_, k) => { const i = IDX.get(`${ly}-${String(k + 1).padStart(2, "0")}`); return i == null ? null : g[i]; });
   }
-  $(`#${dir}-sea-note`).textContent = `${unit[0].toUpperCase() + unit.slice(1)} by month, ${ly} against the four years before.${what}`
+  $(`#${dir}-sea-note`).textContent = `${unit[0].toUpperCase() + unit.slice(1)} by month, ${ly} against the four years before.${what}${m === "cw" ? " " + CW_NOTE : ""}`
     + (arr ? ` The solid ${ly} line counts beef when it clears customs for sale in the United States; the dashed line counts it when it arrives. The two differ when beef waits in, or comes out of, a bonded warehouse.` : "");
   lineChart($(`#${dir}-sea`), { labels: MON, label: `${who}, monthly ${goodsTxt(st)} ${w.noun}${sel ? ", " + sel : ""}, ${ly} and the four years before, ${unitTxt(m)}`, fmt, tipFmt, series: [
     ...earlier.slice().reverse().map((y) => ({ name: String(y), cls: "s-yr", color: SEA_GREYS[ly - y - 1], values: yearLine(ms, y, m) })),
@@ -1324,26 +1338,31 @@ function drawSeasonal(dir) {
 function syncSeg(id, v) { for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute("aria-pressed", String(b.dataset.v === String(v))); }
 function render(dir) {
   if (!built[dir]) buildTrade(dir);
-  const w = WORD[dir], st = S[dir], P = period(st);
+  const w = WORD[dir], st = S[dir];
+  // ERS converts no variety meats, so carcass weight isn't offered for them
+  if (st.measure === "cw" && isVariety(st)) st.measure = "lb";
+  const cwb = document.querySelector(`#${dir}-measure button[data-v="cw"]`);
+  if (cwb) { cwb.disabled = isVariety(st); cwb.title = isVariety(st) ? "No carcass weight for variety meats" : ""; }
+  const P = period(st);
   syncSeg(`${dir}-period`, st.period === "year" ? "" : st.period);
   $(`#${dir}-year`).value = st.period === "year" ? String(st.year) : "";
   syncSeg(`${dir}-measure`, st.measure); syncSeg(`${dir}-zoom`, st.zoom);
   const cur = tally(dir, st, P.cur), prev = tally(dir, st, P.prev);
   const zone = st.zoom, zoned = zone !== "World";
-  const rank = [...cur.by].filter(([c, o]) => trading(o) && inZone(c, zone)).sort((a, b) => (st.measure === "usd" ? b[1].usd - a[1].usd : b[1].lb - a[1].lb));
+  const rank = [...cur.by].filter(([c, o]) => trading(o) && inZone(c, zone)).sort((a, b) => b[1][wKey(st.measure)] - a[1][wKey(st.measure)]);
   if (st.country != null && !rank.some(([c]) => c === st.country)) st.country = null;
   const filt = [formTxt(st), dir === "imp" && st.chan !== "all" ? D.channels[st.chan] : null].filter(Boolean);
   $(`#${dir}-h`).textContent = `${w.noun[0].toUpperCase() + w.noun.slice(1)} by country`;
-  const zsum = rank.reduce((a, [, o]) => ({ lb: a.lb + o.lb, usd: a.usd + o.usd }), { lb: 0, usd: 0 }), T = zoned ? zsum : cur.tot;
-  const usTot = zoned ? ` (U.S. total ${lbTxt(cur.tot.lb)})` : "";
+  const zsum = rank.reduce((a, [, o]) => ({ lb: a.lb + o.lb, usd: a.usd + o.usd, cw: a.cw + o.cw }), { lb: 0, usd: 0, cw: 0 }), T = zoned ? zsum : cur.tot;
+  const usTot = zoned ? ` (U.S. total ${wTxt(cur.tot, st.measure)})` : "";
   $(`#${dir}-sub`).textContent = `${P.label}${filt.length ? " · " + filt.join(" · ") : ""}: ` + (!rank.length
     ? (zoned ? `no ${w.noun} ${w.toFrom} ${theZ(zone)}${usTot}.` : `no ${w.noun} in this selection.`)
-    : `${zoned ? `${zone}, ` : ""}${lbTxt(T.lb)}, ${usdTxt(T.usd)}, ${priceTxt(T)}, ${w.toFrom} ${rank.length} ${rank.length === 1 ? "country" : "countries"}${usTot}.`);
+    : `${zoned ? `${zone}, ` : ""}${wTxt(T, st.measure)}, ${usdTxt(T.usd)}, ${priceTxt(T)}${st.measure === "cw" ? " of product" : ""}, ${w.toFrom} ${rank.length} ${rank.length === 1 ? "country" : "countries"}${usTot}.`);
   $(`#${dir}-legend`).textContent = !rank.length && zoned ? `No U.S. ${w.noun} ${w.toFrom} ${theZ(zone)} in ${P.label}.`
-    : `Circle size shows ${st.measure === "usd" ? "dollars" : "pounds"}. Select a country for its details, or a total row in the list for the whole ${zoned ? "region" : "selection"}.`;
+    : `Circle size shows ${st.measure === "usd" ? "dollars" : st.measure === "cw" ? "carcass weight" : "pounds"}. Select a country for its details, or a total row in the list for the whole ${zoned ? "region" : "selection"}.`;
   // ranked list
-  const mcls = (m) => `n opt${st.measure === m ? " on" : ""}`;
-  const sbasis = st.measure === "usd" ? "usd" : "lb";
+  const mcls = (m) => `n opt${(st.measure === "cw" ? "lb" : st.measure) === m ? " on" : ""}`;   // carcass weight fills the pounds column
+  const sbasis = wKey(st.measure), wv = (o) => (st.measure === "cw" ? o.cw : o.lb);
   const top = rank.length ? (rank[0][1][sbasis] || 1) : 1;
   const tbody = el("tbody", {}, rank.map(([c, o]) => {
     const p = prev.by.get(c), ch = change(val(o, st.measure), p ? val(p, st.measure) : (P.prev ? 0 : null));
@@ -1351,24 +1370,24 @@ function render(dir) {
     const pv = p ? val(p, st.measure) : (P.prev ? 0 : null);
     return keyed(el("tr", { tabindex: "0", "aria-current": c === st.country ? "true" : null, onclick: () => pick(dir, c), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(dir, c); } } }, [
       el("td", { text: D.countries[c].name }),
-      el("td", { class: mcls("lb") }, [tblLb(o.lb)]),
+      el("td", { class: mcls("lb") }, [tblLb(wv(o))]),
       el("td", { class: mcls("usd") }, [tblUsd(o.usd)]),
       el("td", { class: mcls("price") }, [o.lb > 0 ? `$${(o.usd / o.lb).toFixed(2)}` : "–", o.lb > 0 && o.lb < SMALL ? el("span", { class: "few", text: "few lb" }) : null]),
       el("td", { class: "n" }, [`${share < 0.1 && share > 0 ? "<0.1" : share.toFixed(1)}%`, el("span", { class: "rb" }, [el("i", { style: `width:${(100 * o[sbasis]) / top}%` })])]),
       el("td", { class: `n ${ch.c}`, text: ch.t }),
-    ]), [D.countries[c].name, o.lb, o.usd, o.lb > 0 ? o.usd / o.lb : null, share, chk(val(o, st.measure), pv)]);
+    ]), [D.countries[c].name, wv(o), o.usd, o.lb > 0 ? o.usd / o.lb : null, share, chk(val(o, st.measure), pv)]);
   }));
-  const thead = el("thead", {}, [el("tr", {}, [el("th", { text: "Country" }), el("th", { class: mcls("lb"), text: "Million lb" }), el("th", { class: mcls("usd"), text: "Million $" }), el("th", { class: mcls("price"), text: "$/lb" }), el("th", { class: "n", text: "Share" }), el("th", { class: "n", text: `${{ lb: "Lb", usd: "$", price: "$/lb" }[st.measure]} change` })])]);
-  const zt = { lb: 0, usd: 0 }, zp = { lb: 0, usd: 0 };
-  for (const [, o] of rank) { zt.lb += o.lb; zt.usd += o.usd; }
-  for (const [c, q] of prev.by) if (inZone(c, zone)) { zp.lb += q.lb; zp.usd += q.usd; }   // includes partners that stopped trading
+  const thead = el("thead", {}, [el("tr", {}, [el("th", { text: "Country" }), el("th", { class: `${mcls("lb")}${st.measure === "cw" ? " wrap" : ""}`, text: st.measure === "cw" ? "Million lb, carcass" : "Million lb" }), el("th", { class: mcls("usd"), text: "Million $" }), el("th", { class: mcls("price"), text: "$/lb" }), el("th", { class: "n", text: "Share" }), el("th", { class: `n${st.measure === "cw" ? " wrap" : ""}`, text: `${{ lb: "Lb", cw: "Carcass lb", usd: "$", price: "$/lb" }[st.measure]} change` })])]);
+  const zt = { lb: 0, usd: 0, cw: 0 }, zp = { lb: 0, usd: 0, cw: 0 };
+  for (const [, o] of rank) { zt.lb += o.lb; zt.usd += o.usd; zt.cw += o.cw; }
+  for (const [c, q] of prev.by) if (inZone(c, zone)) { zp.lb += q.lb; zp.usd += q.usd; zp.cw += q.cw; }   // includes partners that stopped trading
   const zch = change(val(zt, st.measure), prev.tot ? val(zp, st.measure) : null),
     tch = change(val(cur.tot, st.measure), prev.tot ? val(prev.tot, st.measure) : null), zsh = cur.tot[sbasis] ? (100 * zt[sbasis]) / cur.tot[sbasis] : 0;
   const totalProps = (on) => (on ? { tabindex: "0", class: "pick", "aria-current": st.country == null ? "true" : null, onclick: () => pick(dir, null), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(dir, null); } } } : {});
-  const zoneRow = zoned && rank.length ? el("tr", { ...totalProps(true), class: "zone pick" }, [el("td", { text: `${zone} total` }), el("td", { class: mcls("lb"), text: tblLb(zt.lb) }), el("td", { class: mcls("usd"), text: tblUsd(zt.usd) }), el("td", { class: mcls("price"), text: zt.lb ? `$${(zt.usd / zt.lb).toFixed(2)}` : "–" }), el("td", { class: "n", text: `${zsh < 0.1 && zsh > 0 ? "<0.1" : zsh.toFixed(1)}%` }), el("td", { class: `n ${zch.c}`, text: zch.t })]) : null;
-  const tfoot = el("tfoot", {}, [zoneRow, el("tr", totalProps(!zoned), [el("td", { text: zoned ? "All countries (U.S. total)" : "All countries" }), el("td", { class: mcls("lb"), text: tblLb(cur.tot.lb) }), el("td", { class: mcls("usd"), text: tblUsd(cur.tot.usd) }), el("td", { class: mcls("price"), text: cur.tot.lb ? `$${(cur.tot.usd / cur.tot.lb).toFixed(2)}` : "–" }), el("td", { class: "n", text: "100%" }), el("td", { class: `n ${tch.c}`, text: tch.t })])]);
+  const zoneRow = zoned && rank.length ? el("tr", { ...totalProps(true), class: "zone pick" }, [el("td", { text: `${zone} total` }), el("td", { class: mcls("lb"), text: tblLb(wv(zt)) }), el("td", { class: mcls("usd"), text: tblUsd(zt.usd) }), el("td", { class: mcls("price"), text: zt.lb ? `$${(zt.usd / zt.lb).toFixed(2)}` : "–" }), el("td", { class: "n", text: `${zsh < 0.1 && zsh > 0 ? "<0.1" : zsh.toFixed(1)}%` }), el("td", { class: `n ${zch.c}`, text: zch.t })]) : null;
+  const tfoot = el("tfoot", {}, [zoneRow, el("tr", totalProps(!zoned), [el("td", { text: zoned ? "All countries (U.S. total)" : "All countries" }), el("td", { class: mcls("lb"), text: tblLb(wv(cur.tot)) }), el("td", { class: mcls("usd"), text: tblUsd(cur.tot.usd) }), el("td", { class: mcls("price"), text: cur.tot.lb ? `$${(cur.tot.usd / cur.tot.lb).toFixed(2)}` : "–" }), el("td", { class: "n", text: "100%" }), el("td", { class: `n ${tch.c}`, text: tch.t })])]);
   // on narrow screens only the chosen measure's column shows, so a sort on a hidden one falls back
-  const shown = (j) => j === 0 || j > 3 || !matchMedia("(max-width: 1120px)").matches || ["lb", "usd", "price"][j - 1] === st.measure;
+  const shown = (j) => j === 0 || j > 3 || !matchMedia("(max-width: 1120px)").matches || ["lb", "usd", "price"][j - 1] === (st.measure === "cw" ? "lb" : st.measure);
   $(`#${dir}-table`).parentElement.querySelectorAll(".more").forEach((x) => x.remove());
   if (rank.length) {
     const rtab = sortable(el("table", { class: "rank" }, [thead, tbody, tfoot]), `${dir}-list`, st.measure === "usd" ? 2 : 1, shown, 25);
@@ -1377,7 +1396,7 @@ function render(dir) {
     if (mb) $(`#${dir}-table`).after(mb);
   } else $(`#${dir}-table`).replaceChildren();
   $(`#${dir}-list-h`).textContent = `${w.list}${zoned ? ` in ${theZ(zone)}` : ""}, ${P.label}`;
-  $(`#${dir}-list-note`).textContent = rank.length ? `Sort by any column. Share is of all U.S. ${goodsTxt(st)} ${w.noun}${filt.length ? " in this selection" : ""}${zoned ? `, ${dir === "exp" ? "to" : "from"} every country` : ""}. Shares are rounded and may not add exactly to the total.${P.prev ? ` Change compares with ${P.prevLabel}.` : ""}` : zoned ? "Choose World or another region." : `No U.S. ${w.noun} in this selection.`;
+  $(`#${dir}-list-note`).textContent = rank.length ? `Sort by any column. Share is of all U.S. ${goodsTxt(st)} ${w.noun}${filt.length ? " in this selection" : ""}${zoned ? `, ${dir === "exp" ? "to" : "from"} every country` : ""}. Shares are rounded and may not add exactly to the total.${st.measure === "cw" ? ` ${CW_NOTE} $/lb is per pound of product.` : ""}${P.prev ? ` Change compares with ${P.prevLabel}.` : ""}` : zoned ? "Choose World or another region." : `No U.S. ${w.noun} in this selection.`;
   drawMap(dir, cur);
   drawOverTime(dir);
   drawSeasonal(dir);
@@ -1390,8 +1409,8 @@ function drawYears(dir, P, host) {
   const who = c != null ? D.countries[c].name : zone === "World" ? "All countries" : `All of ${theZ(zone)}`;
   const ms = monthly(dir, st, null, c != null ? (r) => r.c === c : (r) => inZone(r.c, zone));
   const an = annual(ms), part = mo(N - 1) < 11 ? an.length - 1 : null;
-  const fmt = m === "lb" ? (v) => compact(v) : axTxt(m);
-  const tipFmt = m === "lb" ? (v) => `${nf.format(Math.round(v))} lb` : m === "usd" ? (v) => usdTxt(v) : (v) => (v > 0 ? `$${v.toFixed(2)}/lb` : "– (under 1,000 lb)");
+  const fmt = isW(m) ? (v) => compact(v) : axTxt(m);
+  const tipFmt = isW(m) ? (v) => `${nf.format(Math.round(v))} lb` : m === "usd" ? (v) => usdTxt(v) : (v) => (v > 0 ? `$${v.toFixed(2)}/lb` : "– (under 1,000 lb)");
   const sel = selTxt(dir, st);
   barChart(host, { cats: an.map((a) => a.y), label: `${who}, ${goodsTxt(st)} ${w.noun} by year${sel ? ", " + sel : ""}, ${unitTxt(m)}`, fmt, tipFmt, hilite: an.findIndex((a) => a.y === P.focusYear),
     partial: part, stacks: [{ name: w.noun, color: "var(--c1)", values: an.map((a) => (m === "price" && a.lb < 1000 ? 0 : val(a, m) ?? 0)) }] });
@@ -1422,7 +1441,7 @@ function drawMap(dir, curArg, into = null) {   // into: Share this chart's off-s
     p.setAttribute("class", `land${has ? " has" : ""}${c != null && c === st.country ? " sel" : ""}`);
     p.onclick = has && !into ? () => pick(dir, c) : null;
   }
-  const basis = st.measure === "usd" ? "usd" : "lb";
+  const basis = wKey(st.measure);
   const items = [...cur.by].filter(([c, o]) => o[basis] > 0 && inZone(c, st.zoom) && D.countries[c].at).sort((a, b) => b[1][basis] - a[1][basis]);
   const max = items.length ? items[0][1][basis] : 1;
   const RMAX = 34 * Math.pow(k, 0.55);
@@ -1431,9 +1450,9 @@ function drawMap(dir, curArg, into = null) {   // into: Share this chart's off-s
     const r = Math.max(2.2 * Math.pow(k, 0.55), RMAX * Math.sqrt(o[basis] / max));
     const name = D.countries[c].name;
     const share = cur.tot[basis] ? ((100 * o[basis]) / cur.tot[basis]).toFixed(1) : "0";
-    const rows = [["Pounds", lbTxt(o.lb)], ["Dollars", usdTxt(o.usd)], ["Price", `${priceTxt(o)}${o.lb > 0 && o.lb < SMALL ? " (few lb)" : ""}`], ["Share", `${share}%`]];
+    const rows = [...(st.measure === "cw" ? [["Carcass weight", lbTxt(o.cw)]] : []), [st.measure === "cw" ? "Product weight" : "Pounds", lbTxt(o.lb)], ["Dollars", usdTxt(o.usd)], ["Price", `${priceTxt(o)}${o.lb > 0 && o.lb < SMALL ? " (few lb)" : ""}`], ["Share", `${share}%`]];
     if (into) return sv("circle", { class: `bub${c === st.country ? " sel" : ""}`, cx, cy, r: r.toFixed(2) });
-    return sv("circle", { class: `bub${c === st.country ? " sel" : ""}`, cx, cy, r: r.toFixed(2), tabindex: "0", role: "button", "aria-label": `${name}: ${lbTxt(o.lb)}, ${usdTxt(o.usd)}, ${share}% of the total`,
+    return sv("circle", { class: `bub${c === st.country ? " sel" : ""}`, cx, cy, r: r.toFixed(2), tabindex: "0", role: "button", "aria-label": `${name}: ${wTxt(o, st.measure)}, ${usdTxt(o.usd)}, ${share}% of the total`,
       onclick: () => pick(dir, c), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(dir, c); } },
       onpointermove: (e) => showTip(e, name, rows), onpointerleave: hideTip, onfocus: (e) => showTip(e, name, rows), onblur: hideTip });
   }));
@@ -1450,36 +1469,36 @@ function drawDetail(dir, P, cur, prev, rank) {
   const st = S[dir], host = $(`#${dir}-detail`), c = st.country, w = WORD[dir], zone = st.zoom, zoned = zone !== "World";
   if (!rank.length) { host.replaceChildren(el("p", { class: "note", text: zoned ? `No ${w.noun} ${w.toFrom} ${theZ(zone)} in this period. Choose World or another region.` : `No ${w.noun} in this selection.` })); return; }
   const whole = c == null, keep = whole ? (r) => inZone(r.c, zone) : (r) => r.c === c;
-  const sum = (t) => { const o = { lb: 0, usd: 0 }; for (const [k, v] of t.by) if (whole ? inZone(k, zone) : k === c) { o.lb += v.lb; o.usd += v.usd; } return o; };
+  const sum = (t) => { const o = { lb: 0, usd: 0, cw: 0 }; for (const [k, v] of t.by) if (whole ? inZone(k, zone) : k === c) { o.lb += v.lb; o.usd += v.usd; o.cw += v.cw; } return o; };
   const o = sum(cur), p = P.prev ? sum(prev) : null;
   const ct = whole ? { name: zoned ? `All of ${theZ(zone)}` : "All countries", region: zoned ? "Region total" : "U.S. total" } : D.countries[c];
-  const basis = st.measure === "usd" ? "usd" : "lb";
+  const basis = wKey(st.measure), cwOn = st.measure === "cw", wt = (r) => (cwOn ? r.cw : r.lb);
   const ch = change(val(o, st.measure), p ? val(p, st.measure) : null);
   const share = cur.tot[basis] ? (100 * o[basis]) / cur.tot[basis] : 0;
   const ms = monthly(dir, st, null, keep);
   const fy = P.focusYear, m = st.measure, sel = selTxt(dir, st);
-  const fmt = m === "lb" ? (v) => compact(v) : axTxt(m);
-  const tipFmt = m === "lb" ? (v) => `${nf.format(Math.round(v))} lb` : m === "usd" ? (v) => usdTxt(v) : (v) => `$${v.toFixed(2)}/lb`;
+  const fmt = isW(m) ? (v) => compact(v) : axTxt(m);
+  const tipFmt = isW(m) ? (v) => `${nf.format(Math.round(v))} lb` : m === "usd" ? (v) => usdTxt(v) : (v) => `$${v.toFixed(2)}/lb`;
   const mchart = el("div", { id: `${dir}-det-month` });
   const yearsBox = whole && !zoned ? null : el("div", { id: `${dir}-det-years` });   // the U.S. total's years are already the chart at the top of the tab
   const parts = [];
   const sp = new Array(D.channels.length).fill(0), fm = new Array(D.products.length).fill(0);
   let duty = 0, dval = 0, dflag = false;
-  for (const r of R[dir]) if (P.cur.has(r.m) && keep(r) && pass(dir, st, r)) { if (dir === "imp") { sp[r.s] += r.lb; duty += r.duty; dval += r.usd; if (!dflag) dflag = dutyFlag([r]); } fm[r.f] += r.lb; }
+  for (const r of R[dir]) if (P.cur.has(r.m) && keep(r) && pass(dir, st, r)) { if (dir === "imp") { sp[r.s] += wt(r); duty += r.duty; dval += r.usd; if (!dflag) dflag = dutyFlag([r]); } fm[r.f] += wt(r); }
   // a mix bar is left out when its one group is already the filter (it would just read 100%)
-  if (dir === "imp" && st.chan === "all") parts.push(el("div", {}, [el("p", { class: "k", text: "How it entered (pounds)" }), mixBar(D.channels.map((n, i) => ({ name: n, v: sp[i], color: CCOL[i] })))]));
-  if (st.form === "beef") parts.push(el("div", {}, [el("p", { class: "k", text: "By product (pounds)" }), mixBar(D.products.slice(0, 3).map((n, i) => ({ name: n, v: fm[i], color: PCOL[i] })))]));
+  if (dir === "imp" && st.chan === "all") parts.push(el("div", {}, [el("p", { class: "k", text: `How it entered (${cwOn ? "carcass weight" : "pounds"})` }), mixBar(D.channels.map((n, i) => ({ name: n, v: sp[i], color: CCOL[i] })))]));
+  if (st.form === "beef") parts.push(el("div", {}, [el("p", { class: "k", text: `By product (${cwOn ? "carcass weight" : "pounds"})` }), mixBar(D.products.slice(0, 3).map((n, i) => ({ name: n, v: fm[i], color: PCOL[i] })))]));
   host.replaceChildren(...[
     el("div", {}, [el("p", { class: "k", text: `${ct.region} · ${P.label}` }), el("h3", { text: ct.name }),
       whole ? null : el("button", { class: "btn alt", type: "button", style: "margin-top:8px", text: `Show ${zoned ? `all of ${theZ(zone)}` : "all countries"}`, onclick: () => pick(dir, null) })]),
     el("div", { class: "stats" }, [
-      el("div", {}, [el("b", { text: lbTxt(o.lb) }), el("span", { text: "pounds" })]),
+      el("div", {}, [el("b", { text: lbTxt(cwOn ? o.cw : o.lb) }), el("span", { text: cwOn ? "carcass weight" : "pounds" })]),
       el("div", {}, [el("b", { text: usdTxt(o.usd) }), el("span", { text: "value" })]),
-      el("div", {}, [el("b", {}, [priceTxt(o), o.lb > 0 && o.lb < SMALL ? el("span", { class: "few", text: "few lb" }) : null]), el("span", { text: "average price" })]),
+      el("div", {}, [el("b", {}, [priceTxt(o), o.lb > 0 && o.lb < SMALL ? el("span", { class: "few", text: "few lb" }) : null]), el("span", { text: cwOn ? "average price per pound of product" : "average price" })]),
       dir === "imp" ? el("div", {}, [el("b", {}, [dval ? pctTxt((100 * duty) / dval) : "–", dflag ? fnLink() : null]), el("span", { text: `average tariff (${usdTxt(duty)} in duties)` })]) : null,
       whole && !zoned ? el("div", {}, [el("b", { text: String(rank.length) }), el("span", { text: rank.length === 1 ? WORD[dir].from : WORD[dir].plural })])
         : el("div", {}, [el("b", { text: `${share < 0.1 && share > 0 ? "<0.1" : share.toFixed(1)}%` }), el("span", { text: `of U.S. ${w.noun}${sel ? " in this selection" : ""}` })]),
-      el("div", {}, [el("b", { class: ch.c, text: ch.t }), el("span", { text: !P.prev ? "no earlier year" : `${m === "price" ? "price" : m === "usd" ? "value" : "pounds"} vs. ${P.prevLabel}` })]),
+      el("div", {}, [el("b", { class: ch.c, text: ch.t }), el("span", { text: !P.prev ? "no earlier year" : `${m === "price" ? "price" : m === "usd" ? "value" : m === "cw" ? "carcass weight" : "pounds"} vs. ${P.prevLabel}` })]),
     ]),
     yearsBox ? el("div", {}, [el("p", { class: "k", text: `By year since ${D.meta.first.slice(0, 4)}${mo(N - 1) < 11 ? ` (* ${yr(N - 1)} is ${janTo(mo(N - 1))})` : ""}` }), yearsBox]) : null,
     ...parts,
@@ -1905,7 +1924,7 @@ const DUTY_CALC = "Duties are Census's calculation from each shipment's tariff l
 // what a trade chart counts, from the tab's Product and How it entered menus
 const shotGoods = (dir, st) => `${st.form === "beef" ? "fresh, frozen and processed beef" : D.products[+st.form].toLowerCase()} ${dir === "imp" ? "entered for consumption" : "of U.S. origin"}`
   + (dir === "imp" && st.chan !== "all" ? `, entered as ${D.channels[+st.chan]}` : "");
-const shotUnit = (dir, m) => (m === "lb" ? "pounds (product weight)" : m === "usd" ? (dir === "imp" ? "dollars (customs value)" : "dollars (value at the U.S. port)") : "dollars per pound");
+const shotUnit = (dir, m) => (m === "lb" ? "pounds (product weight)" : m === "cw" ? "pounds (carcass weight)" : m === "usd" ? (dir === "imp" ? "dollars (customs value)" : "dollars (value at the U.S. port)") : "dollars per pound");
 const shotNoun = (dir, st) => `U.S. ${goodsTxt(st)} ${WORD[dir].noun}`;
 const shotWho = (dir, c) => (c == null ? "" : ` ${WORD[dir].toFrom} ${D.countries[c].name}`);
 const BY_WORD = { total: "", country: " and country", chan: " and how they entered", product: " and product" };
@@ -1920,6 +1939,7 @@ const lead = (dir, st, rest) => { const s = shotSel(dir, st); return s ? `${cap(
 const BY_TITLE = { total: "", country: " by country", chan: " by how they entered", product: " by product" };
 const byTitle = (s) => ((s.by === "chan" && s.chan !== "all") || (s.by === "product" && s.form !== "beef") ? "" : BY_TITLE[s.by]);
 const notes = (...a) => a.filter(Boolean).join(" ");
+const cwNote = (s) => (s.measure === "cw" ? CW_NOTE : "");
 const tradeShots = (dir) => {
   const st = () => S[dir], noun = () => shotNoun(dir, st());
   return {
@@ -1928,16 +1948,16 @@ const tradeShots = (dir) => {
       if (m === "price") return { title: `Average price of ${noun()}`, sub: lead(dir, s, `Dollars per pound, yearly, ${yearsSpan()}`),
         note: notes(s.by === "total" ? "" : "All countries and the two largest groups by pounds.", "Years under 1,000 lb are left out.", partNote()) };
       return { title: `${cap(noun())}${byTitle(s)}`, sub: lead(dir, s, `Yearly, ${shotUnit(dir, m)}, ${yearsSpan()}`),
-        note: notes(s.by === "country" ? `The largest ${WORD[dir].plural} of the last three years by name, the rest together.` : "", partNote()) };
+        note: notes(s.by === "country" ? `The largest ${WORD[dir].plural} of the last three years by name, the rest together.` : "", partNote(), cwNote(s)) };
     },
     [`${dir}-sea`]: () => {
       const s = st(), c = s.sea === "all" ? null : +s.sea;
       if (s.seaView === "pattern") return { title: `Seasonal pattern of ${noun()}${shotWho(dir, c)}`,
         sub: lead(dir, s, `Each month vs. a typical month, ${unitTxt(s.measure)}, ${$(`#${dir}-sea`)._years}`),
-        note: "Thin lines on each bar show the lowest and highest year." };
+        note: notes("Thin lines on each bar show the lowest and highest year.", cwNote(s)) };
       const ly = yr(N - 1), arr = dir === "imp" && s.measure === "lb";
       return { title: `${cap(noun())}${shotWho(dir, c)} by month`, sub: lead(dir, s, `Monthly, ${shotUnit(dir, s.measure)}, ${ly} vs. the four years before`),
-        note: arr ? `The solid ${ly} line counts beef when it clears customs for sale in the United States; the dashed line counts it when it arrives.` : "" };
+        note: notes(arr ? `The solid ${ly} line counts beef when it clears customs for sale in the United States; the dashed line counts it when it arrives.` : "", cwNote(s)) };
     },
     [`${dir}-price`]: () => {
       const s = st(), chan = dir === "imp" && s.chan !== "all" ? `Entered as ${D.channels[+s.chan]}, customs value` : dir === "imp" ? "Customs value" : "Value at the U.S. port";
@@ -1948,17 +1968,17 @@ const tradeShots = (dir) => {
     [`${dir}-map`]: () => {
       const s = st(), zoned = s.zoom !== "World", P = period(s);
       return { title: `${cap(noun())}${zoned ? ` ${WORD[dir].toFrom} ${theZ(s.zoom)}` : ""} by country`,
-        sub: lead(dir, s, `${cap(P.label)}; circle size shows ${s.measure === "usd" ? shotUnit(dir, "usd") : "pounds (product weight)"}`) };
+        sub: lead(dir, s, `${cap(P.label)}; circle size shows ${s.measure === "usd" || s.measure === "cw" ? shotUnit(dir, s.measure) : "pounds (product weight)"}`), note: cwNote(s) };
     },
     [`${dir}-det-years`]: () => {
       const s = st(), c = s.country, who = c != null ? D.countries[c].name : `all of ${theZ(s.zoom)}`;
       return { title: `${cap(noun())} ${WORD[dir].toFrom} ${who}`, sub: lead(dir, s, `Yearly, ${shotUnit(dir, s.measure)}, ${yearsSpan()}`),
-        note: notes(partNote(), `The outlined bar is ${period(s).focusYear}.`) };
+        note: notes(partNote(), `The outlined bar is ${period(s).focusYear}.`, cwNote(s)) };
     },
     [`${dir}-det-month`]: () => {
       const s = st(), c = s.country, zoned = s.zoom !== "World", fy = period(s).focusYear;
       const who = c != null ? ` ${WORD[dir].toFrom} ${D.countries[c].name}` : zoned ? ` ${WORD[dir].toFrom} ${theZ(s.zoom)}` : "";
-      return { title: `${cap(noun())}${who} by month`, sub: lead(dir, s, `Monthly, ${shotUnit(dir, s.measure)}, ${fy} vs. ${fy - 1} and the 3-year average`) };
+      return { title: `${cap(noun())}${who} by month`, sub: lead(dir, s, `Monthly, ${shotUnit(dir, s.measure)}, ${fy} vs. ${fy - 1} and the 3-year average`), note: cwNote(s) };
     },
   };
 };
@@ -2230,7 +2250,7 @@ function viewParams(tab) {
   const p = [];
   if (tab === "imp" || tab === "exp") {
     const st = S[tab];
-    if (st.measure !== "lb") p.push(["unit", st.measure]);
+    if (st.measure !== "lb") p.push(["unit", st.measure === "cw" ? "carcass" : st.measure]);
     if (st.form !== "beef") p.push(["product", code(D.products[+st.form])]);
     if (tab === "imp" && st.chan !== "all") p.push(["entry", code(D.channels[+st.chan])]);
     if (st.period === "year") p.push(["year", String(st.year)]); else if (st.period !== "12m") p.push(["period", st.period]);
@@ -2248,7 +2268,7 @@ function readView(tab, q) {
   const find = (names, v) => (v ? names.findIndex((n) => code(n) === v) : -1);
   if (tab === "imp" || tab === "exp") {
     const st = S[tab], u = get("unit"), f = find(D.products, get("product")), y = +get("year"), pr = get("period");
-    if (["lb", "usd", "price"].includes(u)) st.measure = u;
+    if (["lb", "usd", "price"].includes(u)) st.measure = u; else if (u === "carcass") st.measure = "cw";
     if (f >= 0) st.form = String(f);
     if (tab === "imp") { const c = find(D.channels, get("entry")); if (c >= 0) st.chan = String(c); }
     if (y && D.months.some((m) => +m.slice(0, 4) === y)) { st.period = "year"; st.year = y; }
@@ -2350,7 +2370,7 @@ addEventListener("hashchange", () => { if (!D) return; const h = location.hash.s
 Promise.all(["data/beef.json", "data/world.json"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })))
   .then(([d, g]) => {
     D = d; G = g; N = D.months.length; IDX = new Map(D.months.map((s, i) => [s, i]));
-    R = { imp: D.imp.map(([m, c, f, s, lb, usd, duty, gen]) => ({ m, c, f, s, lb, usd, duty, gen })), exp: D.exp.map(([m, c, f, lb, usd]) => ({ m, c, f, s: -1, lb, usd })) };
+    R = { imp: D.imp.map(([m, c, f, s, lb, usd, duty, gen, cw]) => ({ m, c, f, s, lb, usd, duty, gen, cw })), exp: D.exp.map(([m, c, f, lb, usd, cw]) => ({ m, c, f, s: -1, lb, usd, cw })) };
     D.cimp = D.cimp.map(([m, c, k, head, usd]) => ({ m, c, k, head, usd })); D.cexp = D.cexp.map(([m, c, k, head, usd]) => ({ m, c, k, head, usd }));
     const L = N - 1;
     // dates in the header as on the cattle auction page ("Nov. 25"), so a phone needs two lines, not three
