@@ -554,7 +554,7 @@ table.qt .qq-in { display: none; }
           including Argentina's added 2026 lean trimmings quota, at the low in-quota tariff.</li>
         <li><b>Other-countries quota</b>: within the shared quota for all other countries, at the low in-quota tariff.
           Small amounts can still show in months after it fills, entered at the low in-quota tariff.</li>
-        <li><b>Lean trimmings quota</b>: lean beef trimmings from countries without their own allocation, entered in quota
+        <li><b>Lean trimmings quota</b>: beef, mainly lean trimmings, from countries without their own allocation, entered in quota
           while the 2026 tranches were open (Proclamation 11059, <span id="ab-tr-months">September to November 2026</span>),
           at the low in-quota tariff. Argentina's lean trimmings quota is counted under Country quotas.</li>
         <li><b>Over quota</b>: beef entered on the over-quota tariff lines after a quota filled, normally at 26.4%.
@@ -569,7 +569,7 @@ table.qt .qq-in { display: none; }
       <p><span id="ab-alloc">The U.S. beef tariff-rate quota sets yearly amounts, in metric tons of product, for each country
         with its own allocation and for all other countries together.</span> Other countries together had 65,005 t through
         2025, before the United Kingdom's 13,000 t was split off in 2026.</p>
-      <p>Two 2026 proclamations added room for lean beef trimmings (HTS 0201.30.5091, 0201.30.5097, 0202.30.5091 and
+      <p>Two 2026 proclamations added room, mainly for lean beef trimmings, on four boneless beef lines (HTS 0201.30.5091, 0201.30.5097, 0202.30.5091 and
         0202.30.5097) at the in-quota tariff. Proclamation 11010, "Ensuring Affordable Beef for the American Consumer"
         (February 2026), added 80,000 t for Argentina in four quarterly tranches of 20,000 t, the first opening February 13,
         on top of Argentina's 20,000 t allocation. Proclamation 11059, "Further Ensuring Affordable Beef for the American
@@ -1713,7 +1713,7 @@ function renderQuota() {
   $("#q-ausfta").hidden = !(au && au.qty);
   if (au && au.qty) $("#q-ausfta").textContent = `Australia also has a separate yearly quantity under the U.S.-Australia Free Trade Agreement: ${mtTxt(au.qty)} in ${Q.year}, with ${mtTxt(au.entered)} (${pctTxt((100 * (au.entered || 0)) / au.qty)}) counted against it as of ${dateShort(Q.asOf)}. Australian beef enters duty-free under the agreement, below this quantity and above it. The quantity matters only for the agreement's price safeguard: above it, a tariff of about 17% (65% of the regular over-quota rate) can apply after U.S. wholesale beef prices fall more than 6.5% below their two-year average.`;
   const trs = Q.tranches;
-  $("#q-tr-note").textContent = `Extra in-quota room for lean beef trimmings from countries without their own allocation (Proclamation 11059): 100,000 t a tranche, with cumulative entries from CBP's weekly reports. The proclamation makes no provision for unused room to carry to the next tranche.`;
+  $("#q-tr-note").textContent = `Extra in-quota room, mainly for lean beef trimmings, from countries without their own allocation (Proclamation 11059): 100,000 t a tranche, with cumulative entries from CBP's weekly reports. The proclamation makes no provision for unused room to carry to the next tranche.`;
   $("#q-tr").replaceChildren(...trs.map((t) => {
     const lastW = t.weeks.at(-1), v = lastW ? lastW[1] : 0;
     return el("div", { class: "tranche" }, [
@@ -1732,7 +1732,7 @@ function renderQuota() {
     el("tbody", {}, Q.others.slice().reverse().map((o) => el("tr", {}, [el("td", { text: String(o.year) }), el("td", { class: "n", text: mtTxt(o.qty) }),
       el("td", { text: o.fillDate ? dateTxt(o.fillDate) : `${pctTxt((100 * (o.entered || 0)) / o.qty)} full, ${dateShort(o.asOf)}` })]))),
   ]));
-  $("#q-ar-note").textContent = "Lean beef trimmings only. 80,000 t for 2026 in quarterly tranches of 20,000 t (Proclamation 11010), tracked by CBP apart from Argentina's 20,000 t WTO allocation."
+  $("#q-ar-note").textContent = "Mainly lean beef trimmings. 80,000 t for 2026 in quarterly tranches of 20,000 t (Proclamation 11010), tracked by CBP apart from Argentina's 20,000 t WTO allocation."
     + (Q.argentina.length < 4 ? " Earlier quarters are no longer in CBP's weekly report." : "");
   $("#q-ar").replaceChildren(...Q.argentina.map((t) => {
     const lastW = t.weeks.at(-1), v = lastW ? lastW[1] : 0;
